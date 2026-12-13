@@ -5,10 +5,12 @@ Published Pod size: 1.53 x 2.05 x 0.57 in = 39 x 52 x 14.5 mm, 26 g
 cannula window and adhesive pad outline are approximated from photos.
 No logo or branding is modelled.
 
+The shape is modelled at real size, then scaled uniformly so its longest side
+is PRINT_LENGTH (default 0.5 in = 12.7 mm, an Elf on the Shelf miniature).
+Set PRINT_LENGTH = LENGTH for a life-size Pod.
+
 Usage:  python omnipod_5.py [outdir]
-Writes omnipod_5_pod.stl (Pod only), omnipod_5_with_patch.stl (one piece),
-and omnipod_5_patch_only.stl + omnipod_5_pod_raised.stl, a matched pair for
-two-colour printing (load both as parts of one object; they line up).
+Writes omnipod_5_mini.stl.
 Requires: numpy, trimesh, manifold3d
 """
 import sys
@@ -29,8 +31,8 @@ DOME_RISE = 0.8          # extra rise of the top face toward the centre
 WINDOW = (9.0, 5.0)      # cannula viewing window: length x width (stadium)
 WINDOW_POS = (10.0, 0.0) # toward the narrow end
 WINDOW_DEPTH = 0.6
-PATCH_MARGIN = 6.0       # adhesive pad border beyond the Pod outline
-PATCH_T = 0.6
+PRINT_LENGTH = 12.7      # printed size of the long side (0.5 in)
+MIN_RECESS = 0.4         # window recess depth after scaling (2 layers at 0.2 mm)
 N = 240                  # outline resolution
 
 
@@ -99,12 +101,6 @@ def to_trimesh(man):
     return trimesh.Trimesh(m.vert_properties[:, :3], m.tri_verts)
 
 
-def patch_manifold():
-    cs = m3d.CrossSection([outline().tolist()]).offset(
-        PATCH_MARGIN, m3d.JoinType.Round, quality=96)
-    return cs.extrude(PATCH_T)
-
-
 def pod_manifold():
     pod = to_manifold(pod_mesh())
     wl, ww = WINDOW
@@ -116,25 +112,18 @@ def pod_manifold():
     # top surface height at the window's high edge, so the recess is never shallower
     pts = pod_mesh().vertices
     inside = (np.abs(pts[:, 0] - wx) < wl / 2) & (np.abs(pts[:, 1] - wy) < ww / 2)
-    z0 = pts[inside, 2].min() - WINDOW_DEPTH  # full outline cut even where the top slopes
+    depth = max(WINDOW_DEPTH, MIN_RECESS * LENGTH / PRINT_LENGTH)
+    z0 = pts[inside, 2].min() - depth
     cut = stadium.extrude(10).translate([wx, wy, z0])
     return pod - cut
 
 
-def build(with_patch):
-    pod = pod_manifold()
-    if with_patch:
-        pod = pod.translate([0, 0, PATCH_T]) + patch_manifold()
-    return to_trimesh(pod)
+def build():
+    return to_trimesh(pod_manifold().scale([PRINT_LENGTH / LENGTH] * 3))
 
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
-    for name, wp in (("omnipod_5_pod", False), ("omnipod_5_with_patch", True)):
-        m = build(wp)
-        m.export(f"{out}/{name}.stl")
-        print(name, "watertight:", m.is_watertight, "extents:", np.round(m.extents, 2))
-    to_trimesh(patch_manifold()).export(f"{out}/omnipod_5_patch_only.stl")
-    raised = build(False)
-    raised.apply_translation([0, 0, PATCH_T])
-    raised.export(f"{out}/omnipod_5_pod_raised.stl")
+    m = build()
+    m.export(f"{out}/omnipod_5_mini.stl")
+    print("omnipod_5_mini watertight:", m.is_watertight, "extents:", np.round(m.extents, 2))
