@@ -1,29 +1,30 @@
-# Omnipod 5 Pod model
+# Omnipod 5 Pod miniature
 
-A printable stand-in for an Omnipod 5 insulin Pod, for test-fitting accessories.
+A tiny Omnipod 5 Pod for an Elf on the Shelf, printed at 0.5 in (12.7 mm) long.
 No logo or branding is modelled.
 
 ![preview](preview.png)
 
 | File | What it is |
 | --- | --- |
-| `omnipod_5_pod.stl` | The Pod alone, 52 x 39 x 14.5 mm |
-| `omnipod_5_with_patch.stl` | Pod on a 0.6 mm adhesive pad with a 6 mm border (64 x 51 mm overall) |
-| `omnipod_5_patch_only.stl` + `omnipod_5_pod_raised.stl` | Pad and Pod as separate parts that line up, for a white pad and a different-colour Pod with the AMS lite |
+| `omnipod_5_mini.stl` | The Pod, 12.7 x 9.5 x 3.5 mm |
 | `omnipod_5.py` | Parametric source. Edit the constants at the top and run `python omnipod_5.py` (needs numpy, trimesh, manifold3d) |
 
-Size comes from the published 1.53 x 2.05 x 0.57 in (39 x 52 x 14.5 mm) Pod
-dimensions. The plan-view taper, how far the top slopes down toward the narrow
-end, the edge rounding, the cannula window recess and the adhesive pad border
-are estimated from photos, so measure a real Pod and adjust if a tight fit matters.
+The shape is modelled at the published real size, 1.53 x 2.05 x 0.57 in
+(39 x 52 x 14.5 mm), then scaled down uniformly so the long side is
+`PRINT_LENGTH` (0.5 in). Set `PRINT_LENGTH = 52` for a life-size Pod. The
+plan-view taper, sloped top, edge rounding and cannula window are estimated
+from photos. At this size the window recess is held at 0.4 mm deep so it
+still shows up in print.
 
 ## Printing on a Bambu A1 mini
 
-- Print flat side down, no supports needed. Everything fits easily on the 180 mm bed.
-- 0.12 mm layer height gives a smooth rounded top; 0.2 mm is fine for a quick test.
-- 15% infill is plenty; the Pod prints in under an hour at 0.2 mm.
-- The patch version prints as one piece; its 0.6 mm pad is 3 layers at 0.2 mm.
-  A brim isn't needed, but slow the first layer if the thin pad edge lifts.
-- Two colours: in Bambu Studio, import both `patch_only` and `pod_raised`,
-  answer "Yes" when asked to load them as one object with multiple parts,
-  then assign a filament to each part.
+- Print flat side down, no supports needed.
+- Use 0.08 mm or 0.12 mm layers; the whole part is only about 3.5 mm tall,
+  so fine layers make the rounded top look smooth.
+- Use 100% infill (or 3+ walls); a part this small is basically all wall anyway.
+- Turn on "Slow down for better layer cooling" (on by default) so the tiny top
+  layers have time to cool. Printing two or three at once also helps cooling.
+- A brim is optional. The base is about 12 x 9 mm, which normally sticks fine
+  on the textured or smooth PEI plate.
+- Lift it off with a fingernail or thin scraper once the plate cools.
