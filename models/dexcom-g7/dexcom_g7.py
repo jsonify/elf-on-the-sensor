@@ -4,10 +4,12 @@ Published wearable size: 27 x 23 x 4.7 mm (ADCES danatech product page).
 The outline, edge fillet and indicator hole are approximated from photos.
 No logo or branding is modelled.
 
+The shape is modelled at real size, then scaled uniformly so its long side is
+TARGET_LENGTH (a miniature for an Elf on the Shelf toy by default). Small
+details are clamped to stay printable with a 0.4 mm nozzle.
+
 Usage:  python dexcom_g7.py [outdir]
-Writes dexcom_g7_sensor.stl (puck only), dexcom_g7_with_patch.stl (one piece),
-and dexcom_g7_patch_only.stl + dexcom_g7_sensor_raised.stl, a matched pair for
-two-colour printing (load both as parts of one object; they line up).
+Writes dexcom_g7_sensor.stl.
 Requires: numpy, trimesh, manifold3d
 """
 import sys
@@ -15,7 +17,13 @@ import numpy as np
 import trimesh
 import manifold3d as m3d
 
-# ---- parameters (mm) -------------------------------------------------------
+# ---- output size ------------------------------------------------------------
+TARGET_LENGTH = 6.35     # final long side in mm (0.25 in). Use 27.0 for real size.
+MIN_HOLE_D = 0.7         # smallest indicator hole kept, final mm
+MIN_HOLE_DEPTH = 0.35
+MIN_NOTCH_D = 0.6        # notches smaller than this are left off
+
+# ---- real-size shape parameters (mm) ----------------------------------------
 LENGTH = 27.0            # long axis (X)
 WIDTH = 23.0             # short axis (Y)
 HEIGHT = 4.7             # total puck height, top of dome
@@ -29,8 +37,6 @@ HOLE_DEPTH = 1.2
 HOLE_POS = (-5.2, 0.3)   # left of centre, as on the real sensor
 NOTCH_D = 1.6            # small side notches at the ends of the long axis
 NOTCH_DEPTH = 0.6
-PATCH_D = 43.0           # round adhesive patch under the puck
-PATCH_T = 0.6
 N = 240                  # outline resolution
 
 
@@ -96,32 +102,26 @@ def to_trimesh(man):
     return trimesh.Trimesh(m.vert_properties[:, :3], m.tri_verts)
 
 
-def patch():
-    return to_trimesh(m3d.Manifold.cylinder(PATCH_T, PATCH_D / 2, PATCH_D / 2, 128))
-
-
-def build(with_patch):
+def build():
+    scale = TARGET_LENGTH / LENGTH
     puck = to_manifold(puck_mesh())
-    hole = m3d.Manifold.cylinder(HOLE_DEPTH + 1, HOLE_D / 2, HOLE_D / 2, 48) \
-        .translate([HOLE_POS[0], HOLE_POS[1], HEIGHT - HOLE_DEPTH])
+    hole_d = max(HOLE_D * scale, MIN_HOLE_D) / scale
+    hole_depth = max(HOLE_DEPTH * scale, MIN_HOLE_DEPTH) / scale
+    hole = m3d.Manifold.cylinder(hole_depth + 1, hole_d / 2, hole_d / 2, 48) \
+        .translate([HOLE_POS[0], HOLE_POS[1], HEIGHT - hole_depth])
     puck = puck - hole
-    for sx in (-1, 1):
-        notch = m3d.Manifold.cylinder(HEIGHT + 2, NOTCH_D / 2, NOTCH_D / 2, 32) \
-            .translate([sx * (LENGTH / 2 + NOTCH_D / 2 - NOTCH_DEPTH), 0, -1])
-        puck = puck - notch
-    if with_patch:
-        patch = m3d.Manifold.cylinder(PATCH_T, PATCH_D / 2, PATCH_D / 2, 128)
-        puck = puck.translate([0, 0, PATCH_T]) + patch
-    return to_trimesh(puck)
+    if NOTCH_D * scale >= MIN_NOTCH_D:
+        for sx in (-1, 1):
+            notch = m3d.Manifold.cylinder(HEIGHT + 2, NOTCH_D / 2, NOTCH_D / 2, 32) \
+                .translate([sx * (LENGTH / 2 + NOTCH_D / 2 - NOTCH_DEPTH), 0, -1])
+            puck = puck - notch
+    mesh = to_trimesh(puck)
+    mesh.apply_scale(scale)
+    return mesh
 
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
-    for name, wp in (("dexcom_g7_sensor", False), ("dexcom_g7_with_patch", True)):
-        m = build(wp)
-        m.export(f"{out}/{name}.stl")
-        print(name, "watertight:", m.is_watertight, "extents:", np.round(m.extents, 2))
-    patch().export(f"{out}/dexcom_g7_patch_only.stl")
-    raised = build(False)
-    raised.apply_translation([0, 0, PATCH_T])
-    raised.export(f"{out}/dexcom_g7_sensor_raised.stl")
+    m = build()
+    m.export(f"{out}/dexcom_g7_sensor.stl")
+    print("watertight:", m.is_watertight, "extents mm:", np.round(m.extents, 2))
